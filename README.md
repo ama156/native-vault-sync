@@ -33,7 +33,7 @@ Enter the custom-account password when prompted. The published host port is loop
 
 ## Current status
 
-Server/plugin **0.2.0** add multiple users, CLI-managed co-owned vaults with equal storage allocation, runtime configuration for binary/Docker/Compose, hardened reverse-proxy examples, and ZIP/directory/restic backups. Existing data migrates with a verified pre-upgrade snapshot. The desktop and iPhone adapter logic is unchanged from plugin 0.1.3; Android remains diagnostic only. Read the migration guide before upgrading a live server. No community-directory submission is planned during testing.
+Server/plugin **0.2.2** add a private, opt-in admin dashboard and ship a shared plugin with Mac Direct Sync, the original desktop routing adapter, and the experimental iPhone adapter. On Mac with Obsidian 1.15.1, Direct Sync is the default for fresh setups. Existing routed connections keep their adapter. Android remains diagnostic only. Back up existing data and read the migration guide before upgrading a live server.
 
 - [Multi-user accounts, sharing and migration](docs/MULTIUSER.md)
 - [ZIP, directory and restic backups](docs/BACKUPS.md)

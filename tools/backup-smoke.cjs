@@ -274,7 +274,7 @@ async function main() {
     );
     return {
       status: "passed",
-      serverVersion: "0.2.0",
+      serverVersion: run(binary, ["version"]).trim(),
       resticVersion: run(restic, ["version"]).trim().split(/\s+/)[1],
       checks,
       limits: [

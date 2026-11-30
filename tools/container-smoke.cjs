@@ -166,7 +166,7 @@ async function pull(base, token, vault, uid, expected) {
     ]);
     assert.equal(
       docker(["run", "--rm", "--read-only", image, "version"]).stdout.trim(),
-      "0.2.0",
+      require("../manifest.json").version,
     );
     record("non-root image and executable entrypoint");
 
