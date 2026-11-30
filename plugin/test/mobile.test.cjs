@@ -565,6 +565,22 @@ test("Mac 1.15.1 defaults to the shared Direct Sync screen without loading Elect
       assert.equal(plugin.direct.enabled, false);
       state.tabs[0].display();
       assert.ok(state.buttons.some((b) => b.text === "Sign in to custom server"));
+      plugin.controller.session = { authenticated: true };
+      plugin.controller.native = { vaultId: "connected" };
+      plugin.controller.vaults = async () => [
+        { id: "connected", name: "Connected vault" },
+        { id: "second", name: "Another vault" },
+      ];
+      const tab = state.tabs[0];
+      tab.display();
+      await state.buttons.find((b) => b.text === "Refresh vault list").click();
+      tab.display();
+      const list = tab.containerEl.children.find((child) => child.tag === "ul");
+      assert.deepEqual(list.children.map((child) => child.text), ["Connected vault (connected)", "Another vault"]);
+      assert.equal(state.buttons.some((b) => b.text === "Unlock and connect"), false);
+      assert.equal(plugin.controller.native.vaultId, "connected");
+      plugin.controller.session = null;
+      plugin.controller.native = null;
     }
     await plugin.onunload();
   }

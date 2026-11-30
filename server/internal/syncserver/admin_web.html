@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vault Sync administration</title>
+{{if .EnabledUsers}}<script src="/vault-setup.js" defer></script>{{end}}
 <style>
 :root {
   color-scheme: light dark;
@@ -76,6 +77,7 @@ main.shell { padding-block: 1rem 4rem; }
 .section-heading { margin-bottom: .65rem; }
 .record { padding-block: 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .identity { min-width: 0; }
+.account { display: grid; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .secondary, .empty { color: var(--muted); font-size: .875rem; }
 .identity .secondary { margin-top: .15rem; }
 .user-id { margin-inline-start: .45rem; white-space: nowrap; }
@@ -118,6 +120,9 @@ input:not([type="hidden"]), select {
   font-size: 1rem;
   font-weight: 400;
 }
+.vault-passwords, .inline-note { margin-top: .65rem; }
+.vault-passwords + p { margin-top: .35rem; }
+#create-vault button:disabled { opacity: .65; cursor: default; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
 .editor { padding-block: .8rem; }
 .editor .form-actions { justify-content: flex-start; margin-top: .75rem; }
@@ -144,6 +149,8 @@ th, td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); text-align:
 th { color: var(--muted); font-weight: 650; }
 th:first-child, td:first-child { padding-left: 0; }
 th:last-child, td:last-child { padding-right: 0; }
+td:first-child { min-width: 10rem; }
+td:last-child { white-space: nowrap; }
 td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sign-in { min-height: 100svh; display: grid; place-items: center; padding: 1.25rem; }
 .sign-in-panel {
@@ -197,17 +204,17 @@ td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 <main class="shell">
   {{if .Error}}<p class="notice error" role="alert">{{.Error}}</p>{{end}}
   {{if .Done}}<p class="notice success" role="status">Change saved.</p>{{end}}
-  {{if .ConfirmVault}}
+  {{with .Grant}}
   <section class="confirmation" aria-labelledby="confirm-heading">
     <h2 id="confirm-heading">Confirm co-owner access</h2>
-    <p>This grants user #{{.ConfirmUser}} access to vault <code>{{.ConfirmVault}}</code>. A co-owner can rename or delete the remote vault for everyone.</p>
+    <p>Give <strong>{{.User.Name}}</strong> ({{.User.Email}}) access to <strong>{{.Vault.Name}}</strong>. A co-owner can rename or delete the remote vault for everyone.</p>
     <form class="form-actions" method="post" action="/action">
-      {{template "csrf" .CSRF}}
+      {{template "csrf" $.CSRF}}
       <input type="hidden" name="action" value="vaults.grant-confirm">
-      <input type="hidden" name="user" value="{{.ConfirmUser}}">
-      <input type="hidden" name="vault" value="{{.ConfirmVault}}">
+      <input type="hidden" name="user" value="{{.User.ID}}">
+      <input type="hidden" name="vault" value="{{.Vault.ID}}">
       <button class="primary">Grant co-owner access</button>
-      <a href="/#vaults">Cancel</a>
+      <a href="/#vault-{{.Vault.ID}}">Cancel</a>
     </form>
   </section>
   {{end}}
@@ -281,8 +288,40 @@ td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   <section class="dashboard-section" id="vaults" aria-labelledby="vaults-heading">
     <h2 class="section-heading" id="vaults-heading">Vaults</h2>
+    <details class="create">
+      <summary>Create vault</summary>
+      {{if .EnabledUsers}}
+      <form class="editor" id="create-vault" method="post" action="/action">
+        {{template "csrf" .CSRF}}
+        <input type="hidden" name="action" value="vaults.create">
+        <input type="hidden" name="salt">
+        <input type="hidden" name="keyhash">
+        <div class="fields">
+          <label>Vault name<input name="name" required maxlength="200"></label>
+          <label>Initial co-owner
+            <select name="user" required>
+              {{if ne (len .EnabledUsers) 1}}<option value="">Choose a user</option>{{end}}
+              {{range .EnabledUsers}}<option value="{{.ID}}">{{.Name}} ({{.Email}})</option>{{end}}
+            </select>
+          </label>
+        </div>
+        <div class="fields vault-passwords">
+          <label>Vault encryption password<input id="vault-password" type="password" autocomplete="new-password" maxlength="1024" required></label>
+          <label>Confirm vault password<input id="vault-password-confirmation" type="password" autocomplete="new-password" maxlength="1024" required></label>
+        </div>
+        <p class="secondary">Save this password. Co-owners need it to connect the vault in Obsidian.</p>
+        <div class="form-actions">
+          <button class="primary" disabled>Create vault</button>
+          <span id="vault-create-status" role="status"></span>
+        </div>
+        <noscript><p class="secondary">Enable JavaScript to prepare vault encryption in this browser.</p></noscript>
+      </form>
+      {{else}}
+      <p class="empty inline-note">Create or enable a user before creating a vault.</p>
+      {{end}}
+    </details>
     {{range $vault := .Vaults}}
-    <article class="record">
+    <article class="record" id="vault-{{.ID}}">
       <div class="identity">
         <h3>{{.Name}}</h3>
         <p class="secondary"><code>{{.ID}}</code></p>
@@ -290,25 +329,32 @@ td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
       <div class="members">
         <h4>Co-owners</h4>
         {{range .Members}}
-        <form class="member" method="post" action="/action">
-          {{template "csrf" $.CSRF}}
-          <input type="hidden" name="user" value="{{.}}">
-          <input type="hidden" name="vault" value="{{$vault.ID}}">
-          <span>User #{{.}}</span>
-          <button class="danger" name="action" value="vaults.revoke">Revoke membership</button>
-        </form>
+        <div class="member">
+          {{template "account" .}}
+          {{if gt (len $vault.Members) 1}}
+          <form method="post" action="/action">
+            {{template "csrf" $.CSRF}}
+            <input type="hidden" name="user" value="{{.ID}}">
+            <input type="hidden" name="vault" value="{{$vault.ID}}">
+            <button class="danger" name="action" value="vaults.revoke">Revoke access</button>
+          </form>
+          {{end}}
+        </div>
         {{else}}<p class="empty">No co-owners.</p>{{end}}
       </div>
+      {{if .Eligible}}
       <form class="grant" method="post" action="/action">
         {{template "csrf" $.CSRF}}
         <input type="hidden" name="vault" value="{{.ID}}">
-        <label>New co-owner
-          <select name="user">
-            {{range $.Users}}{{if not .Disabled}}<option value="{{.ID}}">{{.Email}}</option>{{end}}{{end}}
+        <label>Give access to
+          <select name="user" required>
+            <option value="">Choose a user</option>
+            {{range .Eligible}}<option value="{{.ID}}">{{.Name}} ({{.Email}})</option>{{end}}
           </select>
         </label>
-        <button name="action" value="vaults.grant">Review grant</button>
+        <button name="action" value="vaults.grant">Review access</button>
       </form>
+      {{else}}<p class="empty inline-note">To grant access, create or enable another user.</p>{{end}}
     </article>
     {{else}}<p class="empty">No active vaults.</p>{{end}}
   </section>
@@ -322,13 +368,13 @@ td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
         <tbody>
           {{range .Sessions}}
           <tr>
-            <td>#{{.User}}</td>
+            <td>{{template "account" .User}}</td>
             <td><time datetime="{{.Created}}">{{.Created}}</time></td>
             <td><time datetime="{{.Expires}}">{{.Expires}}</time></td>
             <td>
               <form method="post" action="/action">
                 {{template "csrf" $.CSRF}}
-                <input type="hidden" name="user" value="{{.User}}">
+                <input type="hidden" name="user" value="{{.User.ID}}">
                 <input type="hidden" name="session" value="{{.ID}}">
                 <button class="danger" name="action" value="sessions.revoke">Revoke session</button>
               </form>
@@ -345,3 +391,4 @@ td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 </body>
 </html>
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
+{{define "account"}}<span class="account"><strong>{{.Name}}</strong>{{if .Email}}<span class="secondary">{{.Email}}</span>{{end}}</span>{{end}}

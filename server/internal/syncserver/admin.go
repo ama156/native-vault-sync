@@ -21,6 +21,8 @@ type AdminRequest struct {
 	Password string `json:"password,omitempty"`
 	User     int    `json:"user,omitempty"`
 	Vault    string `json:"vault,omitempty"`
+	Salt     string `json:"salt,omitempty"`
+	KeyHash  string `json:"keyhash,omitempty"`
 	Session  string `json:"session,omitempty"`
 	Storage  int64  `json:"storage,omitempty"`
 	Vaults   int    `json:"vaults,omitempty"`
@@ -75,6 +77,12 @@ func (s *Store) admin(r AdminRequest) (any, error) {
 		return s.Vaults()
 	case "vaults.members":
 		return s.Members(r.Vault)
+	case "vaults.create":
+		vault, err := s.CreateVaultFor(r.User, r.Name, r.Salt, r.KeyHash, 3)
+		if errors.Is(err, ErrAuth) {
+			return nil, errors.New("choose an enabled user as the initial co-owner")
+		}
+		return vault, err
 	case "vaults.grant":
 		return nil, s.SetMember(r.Vault, r.User, true)
 	case "vaults.revoke":

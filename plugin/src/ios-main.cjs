@@ -14,7 +14,7 @@ module.exports = class DirectSyncBridge extends Diagnostics {
   async loadDirect(key = "iosTest", profile, request = requestUrl) {
     this.loaded = true;
     this.busy = false;
-    this.vaults = [];
+    this.vaults = null;
     this.directKey = key;
     this.persisted = (await this.loadData().catch(() => ({}))) || {};
     // Never inherit the desktop's enabled/server flags from a synced data.json.
@@ -152,16 +152,19 @@ class DirectSettings extends PluginSettingTab {
           button.setButtonText("Sign out / disable").onClick(() =>
             p.run(async () => {
               await c.signOut();
-              p.vaults = [];
+              p.vaults = null;
             }),
           ),
         );
     }
-    if (c.session?.authenticated && !c.native?.vaultId) {
+    const connectedVault = c.native?.vaultId;
+    if (c.session?.authenticated) {
       new Setting(this.containerEl)
         .setName("Remote vaults")
         .setDesc(
-          "Select an existing end-to-end encrypted remote vault. Create test vaults using the original desktop adapter in a separate profile.",
+          connectedVault
+            ? "View the vaults available to your custom account here. To connect a different remote vault, open a separate unconnected local vault."
+            : "Select an encrypted remote vault you have access to. An administrator can create vaults and grant access in the server dashboard.",
         )
         .addButton((button) =>
           button.setButtonText("Refresh vault list").onClick(() =>
@@ -170,13 +173,28 @@ class DirectSettings extends PluginSettingTab {
             }),
           ),
         );
-      let selected = p.vaults[0]?.id || "",
+      if (connectedVault && p.vaults) {
+        if (p.vaults.length) {
+          const list = this.containerEl.createEl("ul");
+          for (const vault of p.vaults) {
+            list.createEl("li", {
+              text: vault.name + (vault.id === connectedVault ? " (connected)" : ""),
+            });
+          }
+        } else {
+          this.containerEl.createEl("p", { text: "No vaults are available to this account." });
+        }
+      }
+    }
+    if (c.session?.authenticated && !connectedVault) {
+      const vaults = p.vaults ?? [];
+      let selected = vaults[0]?.id || "",
         password = "",
         passwordInput;
       new Setting(this.containerEl)
         .setName("Remote vault")
         .addDropdown((input) => {
-          for (const v of p.vaults) input.addOption(v.id, v.name);
+          for (const v of vaults) input.addOption(v.id, v.name);
           input.setValue(selected).onChange((value) => {
             selected = value;
           });
@@ -202,7 +220,7 @@ class DirectSettings extends PluginSettingTab {
               password = "";
               passwordInput?.setValue("");
               await c.connect(
-                p.vaults.find((v) => v.id === selected),
+                vaults.find((v) => v.id === selected),
                 value,
               );
             }),

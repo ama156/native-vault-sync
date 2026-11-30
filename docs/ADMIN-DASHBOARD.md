@@ -52,4 +52,8 @@ ssh -N -L 8081:127.0.0.1:8081 user@server
 
 Open `http://127.0.0.1:8081` and sign in. The SSH tunnel encrypts traffic between your Mac and the server. Sessions expire after 30 minutes, and restarting the daemon invalidates all dashboard sessions. Rotating the password uses the same `admin-password` command followed by a restart. Keep the hash file with the private deployment configuration or generate a fresh one after restore. Standard Sync snapshots include the configured file path and leave the separate admin credential file to the operator.
 
-The dashboard and Unix socket use the same administration operations. Revoking access also closes affected live Sync connections. Co-owners can rename or delete the remote vault for everyone. Backup and restore remain CLI operations.
+In **Vaults → Create vault**, enter a name, choose its initial co-owner, and set the vault's encryption password. The browser derives native Sync v3 encryption metadata locally. The server receives the salt and verifier. Save the vault password and share it separately with each authorized co-owner. They need it when connecting the remote vault in Obsidian.
+
+Use **Give access to → Review access** on a vault to add an existing enabled user. The picker excludes current co-owners. Co-owners can rename or delete the remote vault for everyone. Revoking access closes affected live Sync connections, and each vault must keep at least one co-owner. Vault membership and session rows show the same account name and email as the Users section.
+
+The dashboard and Unix socket use the same administration operations. Backup and restore remain CLI operations.

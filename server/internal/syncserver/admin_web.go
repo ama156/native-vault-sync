@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +23,12 @@ import (
 
 //go:embed admin_web.html
 var adminHTML string
+
+//go:embed admin_scrypt.js
+var adminScryptJS string
+
+//go:embed admin_vaults.js
+var adminVaultsJS string
 
 var adminTemplate = template.Must(template.New("admin").Parse(adminHTML))
 
@@ -134,7 +142,7 @@ func (s *Server) StartAdminWeb() (func(), error) {
 
 func (a *adminWeb) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'; script-src 'self'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	// A no-referrer policy makes browser form POSTs send Origin: null.
 	w.Header().Set("Referrer-Policy", "same-origin")
@@ -174,6 +182,10 @@ func (a *adminWeb) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.dashboard(w, session, adminPage{Done: r.URL.Query().Get("notice") == "done"})
 	case r.Method == http.MethodPost && r.URL.Path == "/login":
 		a.login(w, r, key)
+	case r.Method == http.MethodGet && r.URL.Path == "/vault-setup.js" && valid:
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		io.WriteString(w, adminScryptJS)
+		io.WriteString(w, adminVaultsJS)
 	case r.Method == http.MethodPost && (r.URL.Path == "/action" || r.URL.Path == "/logout"):
 		if !valid || r.PostForm.Get("csrf") != session.csrf {
 			http.Error(w, "Invalid or expired session", http.StatusForbidden)
@@ -235,20 +247,24 @@ func (a *adminWeb) login(w http.ResponseWriter, r *http.Request, previous string
 }
 
 type adminVault struct {
-	ID, Name string
-	Members  []int
+	ID, Name          string
+	Members, Eligible []User
 }
 type adminSessionRow struct {
 	ID, Created, Expires string
-	User                 int
+	User                 User
+}
+type adminGrant struct {
+	Vault Vault
+	User  User
 }
 type adminPage struct {
-	CSRF, Error, ConfirmVault string
-	ConfirmUser               int
-	Done                      bool
-	Users                     []User
-	Vaults                    []adminVault
-	Sessions                  []adminSessionRow
+	CSRF, Error         string
+	Done                bool
+	Grant               *adminGrant
+	Users, EnabledUsers []User
+	Vaults              []adminVault
+	Sessions            []adminSessionRow
 }
 
 func (a *adminWeb) render(w http.ResponseWriter, p adminPage) {
@@ -261,8 +277,15 @@ func (a *adminWeb) dashboard(w http.ResponseWriter, session adminBrowserSession,
 	p.CSRF = session.csrf
 	s := a.server.Store
 	users, err := s.Users()
+	usersByID := make(map[int]User, len(users))
 	if err == nil {
 		p.Users = users
+		for _, user := range users {
+			usersByID[user.ID] = user
+			if !user.Disabled {
+				p.EnabledUsers = append(p.EnabledUsers, user)
+			}
+		}
 		var vaults []Vault
 		vaults, err = s.Vaults()
 		for _, v := range vaults {
@@ -271,7 +294,16 @@ func (a *adminWeb) dashboard(w http.ResponseWriter, session adminBrowserSession,
 			if err != nil {
 				break
 			}
-			p.Vaults = append(p.Vaults, adminVault{v.ID, v.Name, members})
+			row := adminVault{ID: v.ID, Name: v.Name}
+			for _, id := range members {
+				row.Members = append(row.Members, adminAccount(usersByID, id))
+			}
+			for _, user := range p.EnabledUsers {
+				if !slices.Contains(members, user.ID) {
+					row.Eligible = append(row.Eligible, user)
+				}
+			}
+			p.Vaults = append(p.Vaults, row)
 		}
 	}
 	if err == nil {
@@ -280,19 +312,27 @@ func (a *adminWeb) dashboard(w http.ResponseWriter, session adminBrowserSession,
 		if err == nil {
 			for _, row := range data.([]map[string]any) {
 				p.Sessions = append(p.Sessions, adminSessionRow{
-					ID: row["id"].(string), User: row["user"].(int),
+					ID: row["id"].(string), User: adminAccount(usersByID, row["user"].(int)),
 					Created: time.UnixMilli(row["created"].(int64)).UTC().Format(time.RFC3339),
 					Expires: time.UnixMilli(row["expires"].(int64)).UTC().Format(time.RFC3339),
 				})
 			}
 		}
 	}
-	sort.SliceStable(p.Sessions, func(i, j int) bool { return p.Sessions[i].User < p.Sessions[j].User })
+	sort.SliceStable(p.Sessions, func(i, j int) bool { return p.Sessions[i].User.ID < p.Sessions[j].User.ID })
 	if err != nil {
 		p.Error = "Some dashboard data could not be loaded."
 	}
 	a.render(w, p)
 }
+
+func adminAccount(users map[int]User, id int) User {
+	if user, ok := users[id]; ok {
+		return user
+	}
+	return User{ID: id, Name: fmt.Sprintf("User #%d", id)}
+}
+
 func (a *adminWeb) action(w http.ResponseWriter, r *http.Request, session adminBrowserSession) {
 	form := r.PostForm
 	req := AdminRequest{Action: form.Get("action"), Vault: form.Get("vault"), Session: form.Get("session")}
@@ -322,8 +362,23 @@ func (a *adminWeb) action(w http.ResponseWriter, r *http.Request, session adminB
 			http.Error(w, "Invalid quota", 400)
 			return
 		}
+	case "vaults.create":
+		req.Name, req.Salt, req.KeyHash = strings.TrimSpace(form.Get("name")), form.Get("salt"), form.Get("keyhash")
+		_, saltErr := hex.DecodeString(req.Salt)
+		_, hashErr := hex.DecodeString(req.KeyHash)
+		if saltErr != nil || hashErr != nil || len(req.Salt) != 32 || len(req.KeyHash) != 64 || req.KeyHash != strings.ToLower(req.KeyHash) {
+			a.dashboard(w, session, adminPage{Error: "Could not prepare vault encryption. Open Create vault and try again."})
+			return
+		}
 	case "vaults.grant":
-		a.dashboard(w, session, adminPage{ConfirmVault: req.Vault, ConfirmUser: req.User})
+		store := a.server.Store
+		vault, vaultErr := store.Vault(req.Vault)
+		user, userErr := store.User(req.User)
+		if vaultErr != nil || userErr != nil || user.Disabled || store.Access(user.ID, vault.ID) == nil {
+			a.dashboard(w, session, adminPage{Error: "Choose an enabled user who does not already have access to this vault."})
+			return
+		}
+		a.dashboard(w, session, adminPage{Grant: &adminGrant{Vault: vault, User: user}})
 		return
 	case "vaults.grant-confirm":
 		req.Action = "vaults.grant"

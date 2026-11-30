@@ -57,6 +57,7 @@ func TestAdminWebBrowserFlow(t *testing.T) {
 		t.Fatalf("Referrer-Policy = %q, want same-origin so browser form submissions retain their Origin", got)
 	}
 	request("POST", "/action", origin, url.Values{"action": {"users.disable"}, "user": {"1"}}, 403)
+	request("GET", "/vault-setup.js", "", nil, 404)
 	request("POST", "/login", origin, url.Values{"password": {f.token}}, 401)
 	request("POST", "/login", "https://other.invalid", url.Values{"password": {adminPassword}}, 403)
 	request("POST", "/login", "null", url.Values{"password": {adminPassword}}, 403)
@@ -66,6 +67,14 @@ func TestAdminWebBrowserFlow(t *testing.T) {
 		t.Fatal("invalid browser session cookie")
 	}
 	page := request("GET", "/", "", nil, 200).Body.String()
+	script := request("GET", "/vault-setup.js", "", nil, 200)
+	if !strings.HasPrefix(script.Header().Get("Content-Type"), "text/javascript") || !strings.Contains(script.Body.String(), "ObsidianKeyHash") {
+		t.Fatal("vault setup script missing")
+	}
+	account := `<span class="account"><strong>Owner</strong><span class="secondary">owner@local.invalid</span></span>`
+	if strings.Count(page, account) != 2 || strings.Contains(page, `class="grant"`) || strings.Contains(page, "Revoke access") {
+		t.Fatal("single co-owner and their session should show the account email and omit unavailable actions")
+	}
 	csrf := regexp.MustCompile(`name="csrf" value="([a-f0-9]{64})"`).FindStringSubmatch(page)
 	if len(csrf) != 2 || !strings.Contains(page, f.vault.ID) {
 		t.Fatal("dashboard did not render")
@@ -88,13 +97,30 @@ func TestAdminWebBrowserFlow(t *testing.T) {
 	if page = request("GET", "/", "", nil, 200).Body.String(); strings.Contains(page, "<script>unsafe") || !strings.Contains(page, "&lt;script&gt;") {
 		t.Fatal("user name was not safely escaped")
 	}
+	vaultForm := url.Values{
+		"name": {"Browser vault"}, "user": {id},
+		"salt":    {"0102030405060708090a0b0c0d0e0f10"},
+		"keyhash": {"invalid"},
+	}
+	if page := action("vaults.create", vaultForm, 200).Body.String(); !strings.Contains(page, "Could not prepare vault encryption") {
+		t.Fatal("invalid vault metadata should be rejected")
+	}
+	vaultForm.Set("keyhash", "ba4e4bd2ff43fb9e6b17436fb41ce0ecb6dfd84ec429ce7682fb97804eed0806")
+	action("vaults.create", vaultForm, 303)
+	vaults, err := f.s.VaultsFor(user.ID)
+	if err != nil || len(vaults) != 1 || vaults[0].Name != "Browser vault" || vaults[0].Encryption != 3 || vaults[0].KeyHash != vaultForm.Get("keyhash") || vaults[0].Salt != vaultForm.Get("salt") {
+		t.Fatalf("created vault metadata or ownership did not match: %v", err)
+	}
+	if f.s.Access(1, vaults[0].ID) == nil {
+		t.Fatal("vault was incorrectly assigned to the default owner")
+	}
 	action("users.quota", url.Values{"user": {id}, "storage": {"10000"}, "vaults": {"4"}, "file": {"4096"}}, 303)
 	user, err = f.s.User(user.ID)
 	if err != nil || user.MaxStorage != 10000 || user.MaxVaults != 4 || user.MaxFile != 4096 {
 		t.Fatal("quota update failed", err)
 	}
 	membership := url.Values{"user": {id}, "vault": {f.vault.ID}}
-	if !strings.Contains(action("vaults.grant", membership, 200).Body.String(), "delete the remote vault for everyone") || f.s.Access(user.ID, f.vault.ID) == nil {
+	if review := action("vaults.grant", membership, 200).Body.String(); !strings.Contains(review, "delete the remote vault for everyone") || !strings.Contains(review, "("+email+") access to <strong>Test vault</strong>") || f.s.Access(user.ID, f.vault.ID) == nil {
 		t.Fatal("grant review missing or applied early")
 	}
 	action("vaults.grant-confirm", membership, 303)
