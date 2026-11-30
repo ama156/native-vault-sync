@@ -49,12 +49,17 @@ func TestAdminWebBrowserFlow(t *testing.T) {
 		return w
 	}
 
-	if !strings.Contains(request("GET", "/", "", nil, 200).Body.String(), "Administrator sign-in") {
+	loginPage := request("GET", "/", "", nil, 200)
+	if !strings.Contains(loginPage.Body.String(), "Administrator sign-in") {
 		t.Fatal("login screen missing")
+	}
+	if got := loginPage.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Fatalf("Referrer-Policy = %q, want same-origin so browser form submissions retain their Origin", got)
 	}
 	request("POST", "/action", origin, url.Values{"action": {"users.disable"}, "user": {"1"}}, 403)
 	request("POST", "/login", origin, url.Values{"password": {f.token}}, 401)
 	request("POST", "/login", "https://other.invalid", url.Values{"password": {adminPassword}}, 403)
+	request("POST", "/login", "null", url.Values{"password": {adminPassword}}, 403)
 	w := request("POST", "/login", origin, url.Values{"password": {adminPassword}}, 303)
 	cookie = w.Result().Cookies()[0]
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.MaxAge != 1800 {

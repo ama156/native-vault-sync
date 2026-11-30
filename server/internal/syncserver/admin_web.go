@@ -136,7 +136,8 @@ func (a *adminWeb) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// A no-referrer policy makes browser form POSTs send Origin: null.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	peer, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(peer)
 	if !(ip.IsLoopback() || ip.IsPrivate()) || r.Host != a.host ||

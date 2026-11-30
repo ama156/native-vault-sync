@@ -5,108 +5,343 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vault Sync administration</title>
 <style>
-:root { color-scheme: light dark; font: 16px system-ui, sans-serif; }
-body { margin: 2rem auto; padding: 0 1rem; max-width: 64rem; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-section, article { border: 1px solid GrayText; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
-article { overflow-wrap: anywhere; }
-h1, h2, h3 { margin-top: 0; }
-label { display: inline-grid; gap: .25rem; margin: .25rem .5rem .25rem 0; }
-input, select, button { font: inherit; padding: .35rem; max-width: 100%; }
-form { margin: .5rem 0; }
-th, td { padding: .35rem; text-align: left; }
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  --page: #f8f8fc;
+  --surface: #fff;
+  --ink: #201b32;
+  --muted: #605a70;
+  --line: #e1deeb;
+  --field: #847b97;
+  --accent: #5b3db7;
+  --accent-ink: #fff;
+  --accent-soft: #ece7fb;
+  --danger: #a62b48;
+  --danger-soft: #fbeaf0;
+  --success: #21624e;
+  --success-soft: #e3f3eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #171420;
+    --surface: #221e2e;
+    --ink: #f0edf8;
+    --muted: #c0b8cf;
+    --line: #3c354a;
+    --field: #8e839f;
+    --accent: #c5b3ff;
+    --accent-ink: #21163f;
+    --accent-soft: #342852;
+    --danger: #ffadbf;
+    --danger-soft: #412432;
+    --success: #9cdec3;
+    --success-soft: #213c34;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2 { line-height: 1.2; letter-spacing: -.035em; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.4rem); }
+h2 { font-size: 1.55rem; }
+h3 { font-size: 1.05rem; }
+h4 { font-size: .875rem; }
+a { color: var(--accent); text-underline-offset: .2em; }
+button, input, select { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.shell { width: min(100% - 2rem, 63rem); margin-inline: auto; }
+.topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.nav-row, .row-top, .member, .form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  flex-wrap: wrap;
+}
+.topbar h1 { padding-block: 1.55rem .6rem; }
+.nav-row { flex-wrap: nowrap; gap: .35rem; }
+.tabs { display: flex; gap: clamp(.65rem, 4vw, 1.5rem); }
+.tabs a {
+  padding-block: .65rem .8rem;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.tabs a:hover, .tabs a:focus-visible { color: var(--accent); border-color: currentColor; }
+main.shell { padding-block: 1rem 4rem; }
+.dashboard-section { padding-block: 1.65rem; scroll-margin-top: 1rem; }
+.dashboard-section + .dashboard-section { border-top: 1px solid var(--line); }
+.section-heading { margin-bottom: .65rem; }
+.record { padding-block: 1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.identity { min-width: 0; }
+.secondary, .empty { color: var(--muted); font-size: .875rem; }
+.identity .secondary { margin-top: .15rem; }
+.user-id { margin-inline-start: .45rem; white-space: nowrap; }
+.record-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.state { padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 650; }
+.state.enabled { color: var(--success); background: var(--success-soft); }
+.state.disabled { color: var(--muted); background: var(--line); }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding: .4rem .8rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .875rem;
+  font-weight: 650;
+  text-align: center;
+}
+button, summary { cursor: pointer; }
+button:hover { border-color: currentColor; }
+button.primary { background: var(--accent); color: var(--accent-ink); }
+button.primary:hover { opacity: .88; }
+button.quiet { background: transparent; color: var(--muted); }
+button.danger { background: transparent; color: var(--danger); }
+button.danger:hover { background: var(--danger-soft); }
+label { display: grid; gap: .28rem; min-width: 0; font-size: .875rem; font-weight: 600; }
+input:not([type="hidden"]), select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--field);
+  border-radius: .45rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
+.editor { padding-block: .8rem; }
+.editor .form-actions { justify-content: flex-start; margin-top: .75rem; }
+.user-tools { display: flex; flex-wrap: wrap; gap: .15rem 1.15rem; margin-top: .55rem; }
+.disclosure[open] { flex-basis: 100%; }
+.disclosure summary, .create summary { width: fit-content; color: var(--accent); font-size: .875rem; font-weight: 650; }
+.disclosure summary { padding-block: .3rem; }
+.create { margin-bottom: .75rem; }
+.create summary { padding: .35rem .7rem; border-radius: .45rem; background: var(--accent-soft); }
+.create .editor, .disclosure .editor { max-width: 47rem; }
+.members { margin-top: .85rem; }
+.member { max-width: 36rem; margin-top: .3rem; }
+.grant { display: flex; align-items: end; gap: .65rem; flex-wrap: wrap; margin-top: .85rem; }
+.grant label { flex: 1 1 14rem; max-width: 26rem; }
+.notice { margin-block: .65rem; padding: .65rem .85rem; border-radius: .55rem; overflow-wrap: anywhere; }
+.error { background: var(--danger-soft); color: var(--danger); }
+.success { background: var(--success-soft); color: var(--success); }
+.confirmation { margin-block: .75rem; padding: 1.15rem; background: var(--accent-soft); border-radius: .7rem; }
+.confirmation p { margin-block: .6rem; overflow-wrap: anywhere; }
+.confirmation .form-actions { justify-content: flex-start; }
 .scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+th, td { padding: .6rem .5rem; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--muted); font-weight: 650; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+td time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sign-in { min-height: 100svh; display: grid; place-items: center; padding: 1.25rem; }
+.sign-in-panel {
+  width: min(100%, 26rem);
+  padding: clamp(1.25rem, 6vw, 2.15rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  box-shadow: 0 .8rem 2.6rem rgb(19 10 39 / .08);
+}
+.sign-in-panel .secondary { margin-bottom: .4rem; color: var(--accent); font-weight: 650; }
+.sign-in-panel form { display: grid; gap: .9rem; margin-top: 1.35rem; }
+@media (max-width: 35rem) {
+  .topbar h1 { padding-top: 1.1rem; }
+  .dashboard-section { padding-block: 1.25rem; }
+  .row-top .identity { flex-basis: 100%; }
+  th, td { padding-inline: .35rem; }
+}
 </style>
 </head>
 <body>
-<header><h1>Vault Sync administration</h1>
-{{if .CSRF}}<form method="post" action="/logout">{{template "csrf" .CSRF}}<button>Sign out</button></form>{{end}}</header>
-{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
-{{if .Done}}<p role="status">Change saved.</p>{{end}}
 {{if not .CSRF}}
-<section>
-<h2>Administrator sign-in</h2>
-<form method="post" action="/login">
-<label>Administrator password<input name="password" type="password" autocomplete="current-password" required></label>
-<button>Sign in</button>
-</form>
-</section>
+<main class="sign-in">
+  <section class="sign-in-panel" aria-labelledby="sign-in-title">
+    <p class="secondary">Vault Sync administration</p>
+    <h1 id="sign-in-title">Administrator sign-in</h1>
+    {{if .Error}}<p class="notice error" role="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/login">
+      <label>Administrator password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary">Sign in</button>
+    </form>
+  </section>
+</main>
 {{else}}
-{{if .ConfirmVault}}
-<section>
-<h2>Confirm co-owner access</h2>
-<p>This grants user #{{.ConfirmUser}} access to vault <code>{{.ConfirmVault}}</code>. A co-owner can rename or delete the remote vault for everyone.</p>
-<form method="post" action="/action">
-{{template "csrf" .CSRF}}<input type="hidden" name="action" value="vaults.grant-confirm">
-<input type="hidden" name="user" value="{{.ConfirmUser}}"><input type="hidden" name="vault" value="{{.ConfirmVault}}">
-<button>Grant co-owner access</button> <a href="/#vaults">Cancel</a>
-</form>
-</section>
+<header class="topbar">
+  <div class="shell">
+    <h1>Vault Sync administration</h1>
+    <div class="nav-row">
+      <nav class="tabs" aria-label="Dashboard sections">
+        <a href="#users">Users</a>
+        <a href="#vaults">Vaults</a>
+        <a href="#sessions">Sessions</a>
+      </nav>
+      <form method="post" action="/logout">
+        {{template "csrf" .CSRF}}
+        <button class="quiet">Sign out</button>
+      </form>
+    </div>
+  </div>
+</header>
+<main class="shell">
+  {{if .Error}}<p class="notice error" role="alert">{{.Error}}</p>{{end}}
+  {{if .Done}}<p class="notice success" role="status">Change saved.</p>{{end}}
+  {{if .ConfirmVault}}
+  <section class="confirmation" aria-labelledby="confirm-heading">
+    <h2 id="confirm-heading">Confirm co-owner access</h2>
+    <p>This grants user #{{.ConfirmUser}} access to vault <code>{{.ConfirmVault}}</code>. A co-owner can rename or delete the remote vault for everyone.</p>
+    <form class="form-actions" method="post" action="/action">
+      {{template "csrf" .CSRF}}
+      <input type="hidden" name="action" value="vaults.grant-confirm">
+      <input type="hidden" name="user" value="{{.ConfirmUser}}">
+      <input type="hidden" name="vault" value="{{.ConfirmVault}}">
+      <button class="primary">Grant co-owner access</button>
+      <a href="/#vaults">Cancel</a>
+    </form>
+  </section>
+  {{end}}
+
+  <section class="dashboard-section" id="users" aria-labelledby="users-heading">
+    <h2 class="section-heading" id="users-heading">Users</h2>
+    <details class="create">
+      <summary>Create user</summary>
+      <form class="editor" method="post" action="/action">
+        {{template "csrf" .CSRF}}
+        <input type="hidden" name="action" value="users.add">
+        <div class="fields">
+          <label>Name<input name="name" required maxlength="200"></label>
+          <label>Email<input name="email" type="email" required maxlength="320"></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" minlength="15" required></label>
+        </div>
+        <div class="form-actions"><button class="primary">Create user</button></div>
+      </form>
+    </details>
+    {{range .Users}}
+    <article class="record">
+      <div class="row-top">
+        <div class="identity">
+          <h3>{{.Name}}</h3>
+          <p class="secondary">{{.Email}} <span class="user-id">#{{.ID}}</span></p>
+        </div>
+        <div class="record-actions">
+          {{if .Disabled}}<span class="state disabled">Disabled</span>{{else}}<span class="state enabled">Enabled</span>{{end}}
+          <form method="post" action="/action">
+            {{template "csrf" $.CSRF}}
+            <input type="hidden" name="user" value="{{.ID}}">
+            {{if .Disabled}}
+            <button name="action" value="users.enable">Enable</button>
+            {{else}}
+            <button class="danger" name="action" value="users.disable">Disable and revoke sessions</button>
+            {{end}}
+          </form>
+        </div>
+      </div>
+      <div class="user-tools">
+        <details class="disclosure">
+          <summary>Quotas</summary>
+          <form class="editor" method="post" action="/action">
+            {{template "csrf" $.CSRF}}
+            <input type="hidden" name="user" value="{{.ID}}">
+            <input type="hidden" name="action" value="users.quota">
+            <div class="fields">
+              <label>Storage (bytes)<input type="number" name="storage" min="1" value="{{.MaxStorage}}" required></label>
+              <label>Vault count<input type="number" name="vaults" min="1" value="{{.MaxVaults}}" required></label>
+              <label>File size (bytes)<input type="number" name="file" min="1" value="{{.MaxFile}}" required></label>
+            </div>
+            <div class="form-actions"><button>Save quotas</button></div>
+          </form>
+        </details>
+        <details class="disclosure">
+          <summary>Reset password</summary>
+          <form class="editor" method="post" action="/action">
+            {{template "csrf" $.CSRF}}
+            <input type="hidden" name="user" value="{{.ID}}">
+            <input type="hidden" name="action" value="users.password-reset">
+            <div class="fields">
+              <label>New password<input type="password" name="password" autocomplete="new-password" minlength="15" required></label>
+            </div>
+            <div class="form-actions"><button class="danger">Reset password and revoke sessions</button></div>
+          </form>
+        </details>
+      </div>
+    </article>
+    {{else}}<p class="empty">No users.</p>{{end}}
+  </section>
+
+  <section class="dashboard-section" id="vaults" aria-labelledby="vaults-heading">
+    <h2 class="section-heading" id="vaults-heading">Vaults</h2>
+    {{range $vault := .Vaults}}
+    <article class="record">
+      <div class="identity">
+        <h3>{{.Name}}</h3>
+        <p class="secondary"><code>{{.ID}}</code></p>
+      </div>
+      <div class="members">
+        <h4>Co-owners</h4>
+        {{range .Members}}
+        <form class="member" method="post" action="/action">
+          {{template "csrf" $.CSRF}}
+          <input type="hidden" name="user" value="{{.}}">
+          <input type="hidden" name="vault" value="{{$vault.ID}}">
+          <span>User #{{.}}</span>
+          <button class="danger" name="action" value="vaults.revoke">Revoke membership</button>
+        </form>
+        {{else}}<p class="empty">No co-owners.</p>{{end}}
+      </div>
+      <form class="grant" method="post" action="/action">
+        {{template "csrf" $.CSRF}}
+        <input type="hidden" name="vault" value="{{.ID}}">
+        <label>New co-owner
+          <select name="user">
+            {{range $.Users}}{{if not .Disabled}}<option value="{{.ID}}">{{.Email}}</option>{{end}}{{end}}
+          </select>
+        </label>
+        <button name="action" value="vaults.grant">Review grant</button>
+      </form>
+    </article>
+    {{else}}<p class="empty">No active vaults.</p>{{end}}
+  </section>
+
+  <section class="dashboard-section" id="sessions" aria-labelledby="sessions-heading">
+    <h2 class="section-heading" id="sessions-heading">Sessions</h2>
+    {{if .Sessions}}
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="sessions-heading">
+      <table>
+        <thead><tr><th scope="col">User</th><th scope="col">Created (UTC)</th><th scope="col">Expires (UTC)</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+          {{range .Sessions}}
+          <tr>
+            <td>#{{.User}}</td>
+            <td><time datetime="{{.Created}}">{{.Created}}</time></td>
+            <td><time datetime="{{.Expires}}">{{.Expires}}</time></td>
+            <td>
+              <form method="post" action="/action">
+                {{template "csrf" $.CSRF}}
+                <input type="hidden" name="user" value="{{.User}}">
+                <input type="hidden" name="session" value="{{.ID}}">
+                <button class="danger" name="action" value="sessions.revoke">Revoke session</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}<p class="empty">No sessions.</p>{{end}}
+  </section>
+</main>
 {{end}}
-<nav aria-label="Dashboard sections"><a href="#users">Users</a> · <a href="#vaults">Vaults</a> · <a href="#sessions">Sessions</a></nav>
-<section id="users">
-<h2>Users</h2>
-<details><summary>Create user</summary>
-<form method="post" action="/action">
-{{template "csrf" .CSRF}}<input type="hidden" name="action" value="users.add">
-<label>Name<input name="name" required maxlength="200"></label>
-<label>Email<input name="email" type="email" required maxlength="320"></label>
-<label>Password<input name="password" type="password" autocomplete="new-password" minlength="15" required></label>
-<button>Create user</button>
-</form></details>
-{{range .Users}}
-<article>
-<h3>{{.Name}} <small>· {{.Email}} · #{{.ID}}</small></h3>
-<p>{{if .Disabled}}Disabled{{else}}Enabled{{end}}</p>
-<form method="post" action="/action">
-{{template "csrf" $.CSRF}}<input type="hidden" name="user" value="{{.ID}}">
-<button name="action" value="{{if .Disabled}}users.enable{{else}}users.disable{{end}}">{{if .Disabled}}Enable{{else}}Disable and revoke sessions{{end}}</button>
-</form>
-<details><summary>Quotas</summary>
-<form method="post" action="/action">
-{{template "csrf" $.CSRF}}<input type="hidden" name="user" value="{{.ID}}"><input type="hidden" name="action" value="users.quota">
-<label>Storage (bytes)<input type="number" name="storage" min="1" value="{{.MaxStorage}}" required></label>
-<label>Vault count<input type="number" name="vaults" min="1" value="{{.MaxVaults}}" required></label>
-<label>File size (bytes)<input type="number" name="file" min="1" value="{{.MaxFile}}" required></label>
-<button>Save quotas</button>
-</form></details>
-<details><summary>Reset password</summary>
-<form method="post" action="/action">
-{{template "csrf" $.CSRF}}<input type="hidden" name="user" value="{{.ID}}"><input type="hidden" name="action" value="users.password-reset">
-<label>New password<input type="password" name="password" autocomplete="new-password" minlength="15" required></label>
-<button>Reset password and revoke sessions</button>
-</form></details>
-</article>
-{{end}}
-</section>
-<section id="vaults">
-<h2>Vaults</h2>
-{{range $vault := .Vaults}}
-<article><h3>{{.Name}}</h3><p><code>{{.ID}}</code></p>
-<h4>Co-owners</h4>
-{{range .Members}}
-<form method="post" action="/action">
-{{template "csrf" $.CSRF}}<input type="hidden" name="user" value="{{.}}"><input type="hidden" name="vault" value="{{$vault.ID}}">
-<span>User #{{.}}</span> <button name="action" value="vaults.revoke">Revoke membership</button>
-</form>
-{{else}}<p>No co-owners.</p>{{end}}
-<form method="post" action="/action">
-{{template "csrf" $.CSRF}}<input type="hidden" name="vault" value="{{.ID}}">
-<label>New co-owner<select name="user">{{range $.Users}}{{if not .Disabled}}<option value="{{.ID}}">{{.Email}}</option>{{end}}{{end}}</select></label>
-<button name="action" value="vaults.grant">Review grant</button>
-</form>
-</article>
-{{else}}<p>No active vaults.</p>{{end}}
-</section>
-<section id="sessions">
-<h2>Sessions</h2>
-<div class="scroll"><table><thead><tr><th>User</th><th>Created (UTC)</th><th>Expires (UTC)</th><th>Action</th></tr></thead>
-<tbody>{{range .Sessions}}<tr><td>#{{.User}}</td><td>{{.Created}}</td><td>{{.Expires}}</td><td>
-<form method="post" action="/action">
-{{template "csrf" $.CSRF}}<input type="hidden" name="user" value="{{.User}}"><input type="hidden" name="session" value="{{.ID}}">
-<button name="action" value="sessions.revoke">Revoke session</button>
-</form></td></tr>{{else}}<tr><td colspan="4">No sessions.</td></tr>{{end}}</tbody></table></div>
-</section>
-{{end}}
-</body></html>
+</body>
+</html>
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
