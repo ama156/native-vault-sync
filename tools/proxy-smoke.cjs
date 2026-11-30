@@ -39,6 +39,7 @@ async function main() {
     const backend = await port(),
       tls = await port(),
       http = await port(),
+      adminPort = await port(),
       config = path.join(root, "config.json"),
       key = path.join(root, "key.pem"),
       cert = path.join(root, "cert.pem"),
@@ -79,6 +80,11 @@ async function main() {
       password + "\n",
     );
     const cfg = JSON.parse(fs.readFileSync(config));
+    const adminHash = path.join(root, "admin.phc");
+    run(binary, ["admin-password", "--output", adminHash, "--password-stdin"],
+      crypto.randomBytes(24).toString("hex") + "\n");
+    cfg.admin_listen = "127.0.0.1:" + adminPort;
+    cfg.admin_password_hash_file = adminHash;
     cfg.trusted_proxies = ["127.0.0.1/32"];
     cfg.login_ip_per_minute = 2;
     fs.writeFileSync(config, JSON.stringify(cfg));
@@ -197,6 +203,12 @@ async function main() {
     }
     assert.equal(health?.status, 200);
     assert.ok(health.headers["strict-transport-security"]);
+    const dashboard = await fetch("http://127.0.0.1:" + adminPort + "/");
+    assert.match(await dashboard.text(), /Administrator sign-in/);
+    const proxiedRoot = await request("/");
+    assert.equal(proxiedRoot.status, 404);
+    assert.equal(proxiedRoot.json.error, "Unknown route");
+    checks.push("The enabled admin dashboard stays off the public TLS proxy");
     checks.push(
       "Production Nginx template validates and serves HTTPS with a specifically trusted disposable test certificate",
     );

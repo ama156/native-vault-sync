@@ -21,6 +21,7 @@ Enter the custom-account password when prompted. The published host port is loop
 
 ## Technical documentation
 
+- [Private admin dashboard](docs/ADMIN-DASHBOARD.md): opt-in web administration over an SSH tunnel.
 - [Mac Direct Sync test mode](docs/MAC-DIRECT.md): shared iPhone-style setup, supported builds, and how to keep using the original desktop adapter.
 - [Docker deployment](docs/DOCKER.md): Docker CLI and Compose options, volumes, networking, upgrades and offline restore.
 - [iPhone and desktop implementation](docs/PLATFORM-ADAPTERS.md): why native account screens show the custom session, platform-specific login/routing, token storage, WebSockets and lifecycle.
@@ -58,7 +59,7 @@ sudo -u vault-sync /usr/local/bin/vault-sync-server init \
   --email you@example.com
 ```
 
-Enter a new account password of at least 15 characters at the terminal prompt. Use a different password from both your official account and your vault encryption password. Initialization creates the first user; public signup is disabled and additional users are managed through the administrator CLI.
+Enter a new account password of at least 15 characters at the terminal prompt. Use a different password from both your official account and your vault encryption password. Initialization creates the first user; public signup is disabled and additional users are managed through the administrator CLI or optional private dashboard.
 
 ```sh
 sudo install -m 0644 deploy/vault-sync.service /etc/systemd/system/vault-sync.service

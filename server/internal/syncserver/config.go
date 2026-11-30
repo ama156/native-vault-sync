@@ -18,6 +18,8 @@ const Service = "vault-sync-server"
 const Version = "0.2.0"
 
 type Config struct {
+	AdminListen             string   `json:"admin_listen"`
+	AdminPasswordHashFile   string   `json:"admin_password_hash_file"`
 	GlobalRequestsPerMinute int      `json:"global_requests_per_minute"`
 	DefaultUserStorage      int64    `json:"default_user_storage_bytes"`
 	SessionDays             int      `json:"session_days"`
@@ -41,7 +43,7 @@ type Config struct {
 }
 
 func DefaultConfig() Config {
-	return Config{GlobalRequestsPerMinute: 6000, DefaultUserStorage: 10 << 30, SessionDays: 30, MaxConnections: 64, UserConnections: 8, MaxUploads: 16, UserUploads: 4, LoginConcurrency: 2, RequestsPerMinute: 600, LoginIPPerMinute: 30, LoginAccountPerMinute: 10, MaxTotalVaults: 1000, Listen: "127.0.0.1:8080", MaxVaults: 10, MaxStorage: 10 << 30, MaxFile: DefaultFileMax}
+	return Config{AdminListen: "127.0.0.1:8081", GlobalRequestsPerMinute: 6000, DefaultUserStorage: 10 << 30, SessionDays: 30, MaxConnections: 64, UserConnections: 8, MaxUploads: 16, UserUploads: 4, LoginConcurrency: 2, RequestsPerMinute: 600, LoginIPPerMinute: 30, LoginAccountPerMinute: 10, MaxTotalVaults: 1000, Listen: "127.0.0.1:8080", MaxVaults: 10, MaxStorage: 10 << 30, MaxFile: DefaultFileMax}
 }
 func (c Config) Validate() error {
 	for _, cidr := range c.TrustedProxies {

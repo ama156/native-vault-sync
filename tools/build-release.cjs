@@ -83,6 +83,7 @@ const source = [
   "Dockerfile",
   "compose.yaml",
   "compose.proxy.yaml",
+  "compose.admin.yaml",
   "compose.secrets.yaml",
   "server/go.mod",
   "server/go.sum",

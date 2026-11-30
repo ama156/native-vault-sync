@@ -58,7 +58,7 @@ func output(v any) error {
 }
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: vault-sync-server init|serve|status|users|vaults|password-reset|sessions|backup|restore|version")
+		return errors.New("usage: vault-sync-server init|serve|status|users|vaults|password-reset|sessions|backup|restore|admin-password|version")
 	}
 	if args[0] == "version" {
 		fmt.Println(syncserver.Version)
@@ -77,6 +77,7 @@ func run(args []string) error {
 	f, configFile := flags(command)
 	var email, publicURL, dataDir, name, archive, backupFile, id, listen *string
 	var stdin *bool
+	var hashOutput *string
 	var passwordFile, format, snapshot, user, vault *string
 	var storage, fileLimit *int64
 	var vaultLimit *int
@@ -89,6 +90,9 @@ func run(args []string) error {
 		listen = f.String("listen", syncserver.DefaultConfig().Listen, "listen IP:port (containers: 0.0.0.0:8080)")
 		stdin = f.Bool("password-stdin", false, "read password from stdin")
 		passwordFile = f.String("password-file", "", "read password from a mounted secret file")
+	case "admin-password":
+		hashOutput = f.String("output", "", "absolute password hash file path")
+		fallthrough
 	case "password-reset":
 		stdin = f.Bool("password-stdin", false, "read password from stdin")
 		passwordFile = f.String("password-file", "", "read password from a mounted secret file")
@@ -119,6 +123,16 @@ func run(args []string) error {
 	}
 	if f.NArg() != 0 {
 		return errors.New("unexpected positional arguments")
+	}
+	if command == "admin-password" {
+		if !filepath.IsAbs(*hashOutput) {
+			return errors.New("provide an absolute --output file path")
+		}
+		p, e := readPassword(*stdin, *passwordFile)
+		if e != nil {
+			return e
+		}
+		return syncserver.WriteAdminPassword(*hashOutput, p)
 	}
 	if command == "users" || command == "vaults" || command == "sessions" {
 		c, e := syncserver.LoadConfig(*configFile)
@@ -283,6 +297,12 @@ func run(args []string) error {
 		if e != nil {
 			return e
 		}
+		defer listener.Close()
+		stopAdmin, e := handler.StartAdminWeb()
+		if e != nil {
+			return e
+		}
+		defer stopAdmin()
 		server := http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer stop()

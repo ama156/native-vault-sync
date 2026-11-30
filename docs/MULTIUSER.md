@@ -12,6 +12,8 @@ The public native-client HTTP/WebSocket shapes are preserved. Authorization is n
 
 Downgrade by restoring the pre-upgrade backup with the old binary into a fresh installation. An old binary cannot read schema 2. The automatic pre-migration directory can also be recovered by copying its verified config/database/blobs into fresh paths for the old binary; opening it with the new binary will migrate it again. Do not overwrite a running installation or delete the automatic snapshot until your independent backup is verified.
 
+The [private admin dashboard](ADMIN-DASHBOARD.md) also offers user, quota, vault membership and session controls over SSH.
+
 ## CLI management
 
 Run as the service user, root, or inside the container. Public registration, public administration, email recovery and MFA are not implemented. The first account is created by `init`; use `users add` for subsequent accounts.

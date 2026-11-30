@@ -1,0 +1,8 @@
+# Use with compose.yaml on the private project network and a host reverse proxy.
+services:
+  vault-sync:
+    environment:
+      VAULT_SYNC_ADMIN_LISTEN: 0.0.0.0:8081
+      VAULT_SYNC_ADMIN_PASSWORD_HASH_FILE: /etc/vault-sync/admin-password.phc
+    ports:
+      - "127.0.0.1:8081:8081"

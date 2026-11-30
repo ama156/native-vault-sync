@@ -118,6 +118,23 @@ func (s *Store) admin(r AdminRequest) (any, error) {
 	}
 	return nil, errors.New("unknown administrative action")
 }
+func (s *Server) runAdmin(request AdminRequest) (any, error) {
+	s.policyMu.Lock()
+	defer s.policyMu.Unlock()
+	data, e := s.Store.admin(request)
+	if e == nil && (request.Action == "users.disable" || request.Action == "users.password-reset" || request.Action == "vaults.revoke" || request.Action == "sessions.revoke") {
+		s.disconnectUnauthorized()
+	}
+	target := request.User
+	if target == 0 && request.Email != "" {
+		if u, err := s.Store.UserByEmail(request.Email); err == nil {
+			target = u.ID
+		}
+	}
+	s.Log.Info("administrative action", "action", request.Action, "user", target, "vault", request.Vault, "success", e == nil)
+	return data, e
+}
+
 func (s *Server) StartControl() (func(), error) {
 	path := filepath.Join(s.Store.Config.DataDir, "admin.sock")
 	if len(path) > 100 {
@@ -157,17 +174,7 @@ func (s *Server) StartControl() (func(), error) {
 			reply(w, 429, adminResponse{Error: "administration busy"})
 			return
 		}
-		s.policyMu.Lock()
-		defer s.policyMu.Unlock()
-		data, e := s.Store.admin(request)
-		s.disconnectUnauthorized()
-		target := request.User
-		if target == 0 && request.Email != "" {
-			if u, err := s.Store.UserByEmail(request.Email); err == nil {
-				target = u.ID
-			}
-		}
-		s.Log.Info("administrative action", "action", request.Action, "user", target, "vault", request.Vault, "success", e == nil)
+		data, e := s.runAdmin(request)
 		if e != nil {
 			reply(w, 200, adminResponse{Error: e.Error()})
 			return

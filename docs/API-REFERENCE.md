@@ -87,7 +87,7 @@ Access-Control-Allow-Headers: Content-Type
 | POST | `/vault/delete` | Body token | Soft-delete a remote vault and disconnect its clients |
 | GET/Upgrade | `/sync` | First WebSocket message | Start native synchronization |
 
-There is no public signup, official invitation API, account-email recovery, password-reset REST API, billing or web-admin API. Local CLI commands administer users, sessions, co-ownership and quotas. The bridge blocks unsupported native account operations instead of forwarding them to official infrastructure while routing is active.
+There is no public signup, official invitation API, account-email recovery, password-reset REST API, billing or web-admin API. The local CLI and [private dashboard](ADMIN-DASHBOARD.md) administer users, sessions, co-ownership and quotas. The bridge blocks unsupported native account operations instead of forwarding them to official infrastructure while routing is active.
 
 ## 3. Account routes
 

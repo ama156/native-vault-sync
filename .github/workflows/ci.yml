@@ -21,7 +21,7 @@ jobs:
       - run: npm run test:plugin
       - run: npm run test:backup-wrapper
       - name: Install restic for isolated backup acceptance
-        run: sudo apt-get update && sudo apt-get install -y restic nginx
+        run: sudo apt-get update && sudo apt-get install -y restic nginx openssh-server
       - name: Restic round-trip acceptance
         run: |
           go build -o /tmp/vault-sync-server ./cmd/vault-sync-server
@@ -29,6 +29,10 @@ jobs:
         working-directory: server
       - name: TLS reverse-proxy acceptance
         run: SYNC_TEST_BINARY=/tmp/vault-sync-server SYNC_TEST_NGINX=/usr/sbin/nginx node tools/proxy-smoke.cjs
+      - name: Native admin SSH tunnel
+        run: |
+          sudo install -d /run/sshd
+          python3 tools/admin-tunnel-smoke.py native --binary /tmp/vault-sync-server
       - run: go test -race ./...
         working-directory: server
       - run: go vet ./...
@@ -50,5 +54,10 @@ jobs:
         run: docker buildx build --platform linux/amd64 --load --tag native-vault-sync:ci .
       - name: Verify Docker and Compose lifecycle
         run: node tools/container-smoke.cjs
+      - name: Compose admin SSH tunnel
+        run: |
+          sudo apt-get install -y openssh-server
+          sudo install -d /run/sshd
+          python3 tools/admin-tunnel-smoke.py compose
       - name: Cross-build arm64 image (local OCI archive only)
         run: docker buildx build --platform linux/arm64 --output type=oci,dest=/tmp/vault-sync-arm64.oci.tar .
