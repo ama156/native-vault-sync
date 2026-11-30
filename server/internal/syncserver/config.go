@@ -15,7 +15,7 @@ import (
 const Chunk = 2097152
 const DefaultFileMax int64 = 208666624
 const Service = "vault-sync-server"
-const Version = "0.2.2"
+const Version = "0.2.4"
 
 type Config struct {
 	AdminListen             string   `json:"admin_listen"`

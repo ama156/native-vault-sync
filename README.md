@@ -33,7 +33,7 @@ Enter the custom-account password when prompted. The published host port is loop
 
 ## Current status
 
-Server/plugin **0.2.3** refresh the private admin dashboard and fix browser sign-in through its SSH tunnel. The shared plugin includes Mac Direct Sync, the original desktop routing adapter, and the experimental iPhone adapter. On Mac with Obsidian 1.15.1, Direct Sync is the default for fresh setups. Existing routed connections keep their adapter. Android remains diagnostic only. Back up existing data and read the migration guide before upgrading a live server.
+Server/plugin **0.2.4** refresh the private admin dashboard and fix browser sign-in through its SSH tunnel. The shared plugin includes Mac Direct Sync, the original desktop routing adapter, and the experimental iPhone adapter. On Mac with Obsidian 1.15.1, Direct Sync is the default for fresh setups. Existing routed connections keep their adapter. Android remains diagnostic only. Back up existing data and read the migration guide before upgrading a live server.
 
 - [Multi-user accounts, sharing and migration](docs/MULTIUSER.md)
 - [ZIP, directory and restic backups](docs/BACKUPS.md)

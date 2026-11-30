@@ -13,13 +13,13 @@ Direct mode sends HTTPS account requests to the configured origin and opens a di
 
 The published [0.2.0 release](https://github.com/ama156/native-vault-sync/releases/tag/0.2.0) still contains the original Mac adapter. To build the development version from this repository, run `npm ci` and `npm run build:plugin`. Use the files from `plugin/dist/`.
 
-## Install 0.2.2 with BRAT
+## Install 0.2.4 with BRAT
 
-Choose **Add beta plugin**, enter `ama156/native-vault-sync`, and select **0.2.2**. This build includes both Mac adapters and the iPhone adapter. Direct Sync opens by default on a fresh Mac 1.15.1 setup. Existing routed setups keep desktop routing. Activate Direct Sync in a clean profile with an unconnected test vault.
+Choose **Add beta plugin**, enter `ama156/native-vault-sync`, and select **0.2.4**. This build includes both Mac adapters and the iPhone adapter. Direct Sync opens by default on a fresh Mac 1.15.1 setup. Existing routed setups keep desktop routing. Activate Direct Sync in a clean profile with an unconnected test vault.
 
 ## Install the Mac-only 0.2.1 prerelease with BRAT
 
-In BRAT, choose **Add beta plugin**, enter `ama156/native-vault-sync`, and select **0.2.1**. Enable Vault Sync Bridge in the disposable Mac vault. This release ships the Direct Sync adapter for macOS on Obsidian 1.15.1. Use **0.2.2** for other platforms or an existing routed Mac connection. The server remains compatible with the new plugin. Build the same Mac-only assets using `node tools/build-mac-prerelease.cjs`.
+In BRAT, choose **Add beta plugin**, enter `ama156/native-vault-sync`, and select **0.2.1**. Enable Vault Sync Bridge in the disposable Mac vault. This release ships the Direct Sync adapter for macOS on Obsidian 1.15.1. Use **0.2.4** for other platforms or an existing routed Mac connection. The server remains compatible with the new plugin. Build the same Mac-only assets using `node tools/build-mac-prerelease.cjs`.
 
 ## Try the local build
 
