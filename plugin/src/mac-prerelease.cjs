@@ -2,7 +2,7 @@
 
 const { Platform, Plugin, Notice, apiVersion } = require("obsidian");
 const DirectSyncBridge = require("./ios-main.cjs");
-const { MAC_1151, macDirectRequest } = require("./mac-direct.cjs");
+const { DESKTOP_1151, desktopDirectRequest } = require("./desktop-direct.cjs");
 
 module.exports = Platform.isMacOS && apiVersion === "1.15.1"
   ? class MacDirectPrerelease extends DirectSyncBridge {
@@ -12,7 +12,7 @@ module.exports = Platform.isMacOS && apiVersion === "1.15.1"
           new Notice("This profile uses desktop routing. Keep Vault Sync Bridge 0.2.0 for that connection.");
           return;
         }
-        await this.loadDirect("macDirect", MAC_1151, macDirectRequest);
+        await this.loadDirect("macDirect", DESKTOP_1151, desktopDirectRequest);
       }
     }
   : class UnsupportedMacPrerelease extends Plugin {

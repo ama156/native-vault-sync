@@ -11,7 +11,7 @@ const { installBootstrap } = require("./connection-bootstrap.cjs");
 const { DESKTOP_VERSIONS: SUPPORTED } = require("./compatibility.cjs");
 
 const DirectSyncBridge = require("./ios-main.cjs");
-const { MAC_1151, macDirectRequest } = require("./mac-direct.cjs");
+const { DESKTOP_1151, desktopDirectRequest } = require("./desktop-direct.cjs");
 
 module.exports = class VaultSyncBridge extends DirectSyncBridge {
   async onload() {
@@ -19,21 +19,28 @@ module.exports = class VaultSyncBridge extends DirectSyncBridge {
       { server: "", enabled: false, accountBinding: "" },
       await this.loadData(),
     );
-    this.canUseMacDirect = Platform.isMacOS && apiVersion === "1.15.1";
-    const { macDirectMode, accountBinding, macDirect } = this.settings;
+    this.canUseDesktopDirect =
+      (Platform.isMacOS || Platform.isWin) && apiVersion === "1.15.1";
+    this.directSettingsKey = Platform.isWin ? "windowsDirect" : "macDirect";
+    this.directModeKey = this.directSettingsKey + "Mode";
+    const preferredMode = this.settings[this.directModeKey];
+    const directVaultId = this.settings[this.directSettingsKey]?.vaultId;
     const nativeVaultId =
       this.app.internalPlugins?.getPluginById("sync")?.instance?.vaultId;
     const existingDesktopSetup =
-      accountBinding || (nativeVaultId && nativeVaultId !== macDirect?.vaultId);
-    this.macDirect = this.canUseMacDirect &&
-      (macDirectMode === true ||
-        (macDirectMode === undefined && !this.settings.enabled && !existingDesktopSetup));
-    if (this.macDirect) {
+      this.settings.accountBinding ||
+      (nativeVaultId && nativeVaultId !== directVaultId);
+    this.desktopDirect =
+      this.canUseDesktopDirect &&
+      (preferredMode === true ||
+        (preferredMode === undefined &&
+          !this.settings.enabled && !existingDesktopSetup));
+    if (this.desktopDirect) {
       if (this.settings.enabled) {
         new Notice("Disable desktop routing before using Direct Sync.");
-        this.macDirect = false;
+        this.desktopDirect = false;
       } else {
-        await this.loadDirect("macDirect", MAC_1151, macDirectRequest);
+        await this.loadDirect(this.directSettingsKey, DESKTOP_1151, desktopDirectRequest);
         return;
       }
     }
@@ -198,21 +205,24 @@ module.exports = class VaultSyncBridge extends DirectSyncBridge {
   addReturnToDesktopSetting(container) {
     new Setting(container)
       .setName("Desktop routing")
-      .setDesc("Sign out of Direct Sync before returning to the original Mac adapter.")
+      .setDesc("Disconnect the current remote vault and sign out of Direct Sync before switching to desktop routing.")
       .addButton((button) =>
         button.setButtonText("Use desktop routing after restart").onClick(() =>
           this.run(async () => {
             if (this.controller.session || this.direct.enabled)
               throw Error("Sign out / disable Direct Sync first.");
-            this.persisted.macDirectMode = false;
-            await this.saveData({ ...this.persisted, macDirect: this.direct });
+            const sync = this.app.internalPlugins?.getPluginById("sync")?.instance;
+            if (sync?.vaultId)
+              throw Error("Disconnect the current remote vault in Obsidian before switching modes.");
+            this.persisted[this.directModeKey] = false;
+            await this.saveData({ ...this.persisted, [this.directSettingsKey]: this.direct });
             new Notice("Restart Obsidian to use desktop routing.");
           }),
         ),
       );
   }
   async onunload() {
-    if (this.macDirect) await super.onunload();
+    if (this.desktopDirect) await super.onunload();
     else await this.deactivate(false);
   }
 };
@@ -296,22 +306,33 @@ class BridgeSettings extends PluginSettingTab {
           ? " — sandbox-tested experimental adapter."
           : " — unsupported; routing will remain inactive."),
     });
-    if (plugin.canUseMacDirect) {
+    if (plugin.canUseDesktopDirect) {
       new Setting(this.containerEl)
-        .setName("Direct Sync test mode")
-        .setDesc("Use the iPhone-style sign-in and vault picker in a clean Mac profile.")
+        .setName("Direct Sync")
+        .setDesc("Use the shared Bridge sign-in and vault picker. In an existing routed setup, disconnect the remote vault and sign out in Obsidian before disabling routing and switching.")
         .addButton((button) =>
           button
-            .setButtonText(plugin.settings.macDirectMode ? "Cancel switch" : "Use Direct Sync after restart")
+            .setButtonText(plugin.settings[plugin.directModeKey] ? "Cancel switch" : "Use Direct Sync after restart")
             .onClick(async () => {
-              if (plugin.settings.enabled || plugin.routingActive) {
+              const switching = plugin.settings[plugin.directModeKey] !== true;
+              if (switching && (plugin.settings.enabled || plugin.routingActive)) {
                 new Notice("Disable desktop routing first.");
                 return;
               }
-              plugin.settings.macDirectMode = plugin.settings.macDirectMode === true ? false : true;
+              const sync = plugin.app.internalPlugins?.getPluginById("sync")?.instance;
+              if (switching && sync?.vaultId) {
+                new Notice("Disconnect the current remote vault in Obsidian before switching modes.");
+                return;
+              }
+              if (switching) {
+                const server =
+                  plugin.settings.server || plugin.settings[plugin.directSettingsKey]?.server || "";
+                plugin.settings[plugin.directSettingsKey] = { server };
+              }
+              plugin.settings[plugin.directModeKey] = switching;
               await plugin.saveData(plugin.settings);
               this.display();
-              if (plugin.settings.macDirectMode)
+              if (switching)
                 new Notice("Restart Obsidian to open Direct Sync settings.");
             }),
         );

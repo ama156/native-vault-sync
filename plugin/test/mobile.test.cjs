@@ -530,14 +530,20 @@ test("desktop renderer and main-process entry points retain their original branc
   assert.equal(module.exports, marker);
 });
 
-test("Mac 1.15.1 defaults to the shared Direct Sync screen without loading Electron or Node", async () => {
-  for (const [version, platform, expected, settings] of [
+test("Windows and Mac 1.15.1 share Direct Sync settings and preserve established routing", async () => {
+  for (const [version, platform, expected, settings, vaultId] of [
     ["1.15.1", { isMacOS: true }, true, {}],
     ["1.15.1", { isMacOS: true }, false, { macDirectMode: false }],
     ["1.15.1", { isMacOS: true }, false, { accountBinding: "https://existing.example.test" }],
     ["1.15.1", { isMacOS: true }, true, { macDirectMode: true }],
     ["1.8.7", { isMacOS: true }, false],
-    ["1.15.1", { isWin: true }, false],
+    ["1.15.1", { isWin: true }, true, {}],
+    ["1.15.1", { isWin: true }, true, { macDirectMode: false }],
+    ["1.15.1", { isWin: true }, false, { windowsDirectMode: false }],
+    ["1.15.1", { isWin: true }, false, { accountBinding: "https://routed.example.test" }],
+    ["1.15.1", { isWin: true }, false, {}, "routed-vault"],
+    ["1.15.1", { isWin: true }, true, { windowsDirectMode: true, accountBinding: "https://routed.example.test" }],
+    ["1.8.7", { isWin: true }, false],
   ]) {
     const { state, exports: obsidian } = sdk({ isDesktopApp: true, ...platform });
     obsidian.apiVersion = version;
@@ -552,16 +558,21 @@ test("Mac 1.15.1 defaults to the shared Direct Sync screen without loading Elect
       window: { setInterval: () => 1, clearInterval() {} },
     });
     vm.runInContext(bundled, context);
-    const plugin = new module.exports({ workspace: { onLayoutReady() {} } });
+    const sync = { vaultId };
+    const plugin = new module.exports({
+      workspace: { onLayoutReady() {} },
+      internalPlugins: { getPluginById: () => ({ instance: sync }) },
+    });
     plugin.loadData = async () => ({
       ...settings,
       macDirect: { server: "https://mac.example.test" },
+      windowsDirect: { server: "https://windows.example.test" },
       iosTest: { server: "https://phone.example.test", enabled: true },
     });
     await plugin.onload();
     assert.equal(Boolean(plugin.controller), expected);
     if (expected) {
-      assert.equal(plugin.direct.server, "https://mac.example.test");
+      assert.equal(plugin.direct.server, platform.isWin ? "https://windows.example.test" : "https://mac.example.test");
       assert.equal(plugin.direct.enabled, false);
       state.tabs[0].display();
       assert.ok(state.buttons.some((b) => b.text === "Sign in to custom server"));
@@ -581,6 +592,21 @@ test("Mac 1.15.1 defaults to the shared Direct Sync screen without loading Elect
       assert.equal(plugin.controller.native.vaultId, "connected");
       plugin.controller.session = null;
       plugin.controller.native = null;
+    }
+    if (vaultId) {
+      const saves = [];
+      plugin.settings.server = "https://routed.example.test";
+      plugin.saveData = async (value) => saves.push(value);
+      state.tabs[0].display();
+      const switchMode = state.buttons.find((b) => b.text === "Use Direct Sync after restart");
+      await switchMode.click();
+      assert.equal(saves.length, 0);
+      assert.match(state.notices.at(-1), /Disconnect the current remote vault/);
+      sync.vaultId = "";
+      await switchMode.click();
+      assert.equal(saves[0].windowsDirectMode, true);
+      assert.equal(saves[0].windowsDirect.server, "https://routed.example.test");
+      assert.equal(saves[0].macDirect.server, "https://mac.example.test");
     }
     await plugin.onunload();
   }

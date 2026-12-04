@@ -22,7 +22,7 @@ Enter the custom-account password when prompted. The published host port is loop
 ## Technical documentation
 
 - [Private admin dashboard](docs/ADMIN-DASHBOARD.md): opt-in web administration over an SSH tunnel.
-- [Mac Direct Sync test mode](docs/MAC-DIRECT.md): shared iPhone-style setup, supported builds, and how to keep using the original desktop adapter.
+- [Direct Sync on Windows, Mac, and iPhone](docs/MAC-DIRECT.md) covers the shared sign-in and vault picker, supported builds, and switching from desktop routing.
 - [Docker deployment](docs/DOCKER.md): Docker CLI and Compose options, volumes, networking, upgrades and offline restore.
 - [iPhone and desktop implementation](docs/PLATFORM-ADAPTERS.md): why native account screens show the custom session, platform-specific login/routing, token storage, WebSockets and lifecycle.
 - [Technical deep dive](docs/TECHNICAL-DEEP-DIVE.md): reverse-engineered client layers, permissions, account routing, encryption, native scheduling, durable storage, replay and failure boundaries.
@@ -33,7 +33,7 @@ Enter the custom-account password when prompted. The published host port is loop
 
 ## Current status
 
-Server/plugin **0.2.5** add remote vault creation and clearer access management to the private admin dashboard. Direct Sync lists remote vaults in Bridge settings while the local vault is connected. The shared plugin includes Mac Direct Sync, the original desktop routing adapter, and the experimental iPhone adapter. On Mac with Obsidian 1.15.1, Direct Sync is the default for fresh setups. Existing routed connections keep their adapter. Android remains diagnostic only. Back up existing data and read the migration guide before upgrading a live server.
+Vault Sync **0.2.6** uses the shared Direct Sync sign-in and vault picker on Windows, Mac, and iPhone with Obsidian 1.15.1. Fresh Windows and Mac setups default to Direct Sync. Existing routed connections keep their adapter and can switch from Bridge settings. Android remains diagnostic only. Server 0.2.5 already supports this plugin update.
 
 - [Multi-user accounts, sharing and migration](docs/MULTIUSER.md)
 - [ZIP, directory and restic backups](docs/BACKUPS.md)

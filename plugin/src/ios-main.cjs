@@ -15,9 +15,8 @@ module.exports = class DirectSyncBridge extends Diagnostics {
     this.loaded = true;
     this.busy = false;
     this.vaults = null;
-    this.directKey = key;
     this.persisted = (await this.loadData().catch(() => ({}))) || {};
-    // Never inherit the desktop's enabled/server flags from a synced data.json.
+    // Each platform stores its own connection preferences. Credentials remain device-local.
     this.direct = Object.assign(
       { server: "", enabled: false, vaultId: "" },
       this.persisted[key],
@@ -80,7 +79,7 @@ class DirectSettings extends PluginSettingTab {
       c = p.controller;
     this.containerEl.empty();
     this.containerEl.createEl("p", {
-      text: "Direct Sync test mode for Obsidian 1.15.1. Use a clean profile and a disposable local vault. Choose an existing encrypted remote test vault.",
+      text: "Connect to your personal Sync server and choose an encrypted remote vault. Direct Sync is experimental on Obsidian 1.15.1.",
     });
     this.containerEl.createEl("p", { text: c.state });
     new Setting(this.containerEl)
@@ -209,9 +208,9 @@ class DirectSettings extends PluginSettingTab {
           });
         });
       new Setting(this.containerEl)
-        .setName("Connect disposable local vault")
+        .setName("Connect local vault")
         .setDesc(
-          "Native Sync encrypts/decrypts and reconciles files. Test data only.",
+          "Obsidian Sync encrypts and reconciles your files.",
         )
         .addButton((button) =>
           button.setButtonText("Unlock and connect").onClick(() =>
@@ -278,7 +277,7 @@ class DirectSettings extends PluginSettingTab {
         });
       }
     }
-    if (p.directKey === "macDirect") p.addReturnToDesktopSetting?.(this.containerEl);
+    p.addReturnToDesktopSetting?.(this.containerEl);
     new Setting(this.containerEl)
       .setName("Saved signed-out test profile")
       .setDesc(
